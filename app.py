@@ -3,6 +3,14 @@
 import pickle
 
 import pandas as pd
+import sklearn
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 import streamlit as st
 
 st.set_page_config(page_title="Data Science Salaries 2023", layout="wide")
@@ -22,8 +30,36 @@ def load_data() -> pd.DataFrame:
 
 @st.cache_resource
 def load_bundle() -> dict:
-    with open("ds_salary_model.pkl", "rb") as f:
-        return pickle.load(f)
+    try:
+        with open("ds_salary_model.pkl", "rb") as f:
+            b = pickle.load(f)
+        if b.get("sklearn_version") == sklearn.__version__:
+            return b
+    except Exception:
+        pass
+
+    df_local = pd.read_csv("cleaned_salaries.csv")
+    feature_cols = [
+        "work_year", "experience_level", "employment_type",
+        "job_title", "employee_residence", "remote_ratio",
+        "company_location", "company_size",
+    ]
+    Xtrain, Xtest, ytrain, ytest = train_test_split(df_local[feature_cols], df_local["salary_in_usd"], test_size=0.3, random_state=42)
+    num_cols = Xtrain.select_dtypes(include=["number"]).columns.tolist()
+    cat_cols = Xtrain.select_dtypes(exclude=["number"]).columns.tolist()
+    pre = ColumnTransformer([
+        ("num", Pipeline([("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())]), num_cols),
+        ("cat", Pipeline([("imputer", SimpleImputer(strategy="most_frequent")), ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]), cat_cols),
+    ])
+    pipe = Pipeline([("preprocessor", pre), ("model", RandomForestRegressor(n_estimators=150, max_depth=12, random_state=42, n_jobs=-1))])
+    pipe.fit(Xtrain, ytrain)
+    ypred = pipe.predict(Xtest)
+    return {
+        "pipeline": pipe,
+        "features": feature_cols,
+        "mae": round(float(mean_absolute_error(ytest, ypred)), 0),
+        "r2": round(float(r2_score(ytest, ypred)), 4),
+    }
 
 
 df = load_data()
