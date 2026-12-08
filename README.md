@@ -40,3 +40,7 @@ It is ideal for comparing how seniority, specialization, remote work, and geogra
 - Domain: Compensation and Workforce Analytics
 
 This dataset is ideal for learners turning exploratory salary analysis into an interactive dashboard product.
+
+## Live App
+
+[Data Science Salaries (Streamlit)](https://datasciencesalaries-k4vepww3yyqlqlwrndrjou.streamlit.app)
